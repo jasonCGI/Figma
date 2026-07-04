@@ -1,0 +1,1854 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cotality Placement QA</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23a805fb'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold'%3EC%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Check a social or video frame against the Cotality placement rules before export. A client-side QA companion to the Placement Bible.">
+<style>
+  @font-face {
+    font-family: "TWK Everett";
+    src: url("./fonts/TWKEverett-Bold.otf") format("opentype");
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+  }
+  :root {
+    /* Cotality site tokens, adapted for a dense internal QA surface. */
+    --brand-black: #1e1405;
+    --brand-cream: #f7efe2;
+    --brand-gray: #ddd7cd;
+    --brand-violet: #a805fb;
+    --brand-violet-tint: #8805cb;
+    --brand-magenta: #dd37d2;
+    --brand-blush: #ff6e80;
+    --brand-coral: #ff8e65;
+    --brand-sunray: #ffcd2e;
+    --brand-emerald: #339b62;
+    --brand-teal: #009aa1;
+    --brand-azure: #148def;
+    --bg: var(--brand-cream);
+    --header-bg: var(--brand-black);
+    --panel: #fffaf0;
+    --panel-2: #f2eadf;
+    --line: var(--brand-gray);
+    --line-soft: #e8dfd2;
+    --text: var(--brand-black);
+    --muted: #756c60;
+    --dim: #8f8375;
+    --violet: var(--brand-violet);
+    --violet-on: #ffffff;
+    --violet-soft: var(--brand-violet-tint);
+    --pass: #287a4d;
+    --warn: #8a6200;
+    --fail: #d82d41;
+    --review: #6f665b;
+    --focus: var(--brand-violet);
+    /* Overlay guide palette: an accessibility layer over unpredictable frames.
+       Each guide pairs a distinct hue with a distinct line style, a label, and a halo. */
+    --qa-zone-safe: var(--brand-emerald);
+    --qa-zone-card: var(--brand-violet);
+    --qa-zone-detected: var(--brand-sunray);
+    --qa-zone-mark: var(--brand-azure);
+    --qa-zone-baseline: var(--brand-magenta);
+    --qa-zone-centerline: var(--brand-cream);
+    --qa-zone-halo: rgba(0, 0, 0, 0.72);
+    --radius: 8px;
+    --stroke-chrome: 1px;
+    --stroke-corner: 1px;
+    --stroke-overlay: 2px;
+    --stroke-overlay-secondary: 1.5px;
+    --stroke-overlay-detected: 2.5px;
+    --stroke-focus: 2px;
+    --stroke-status: 4px;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --brand-font: "TWK Everett", Arial, sans-serif;
+    --sans: Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  a { color: var(--violet-soft); }
+  h1, h2, h3 { margin: 0; font-family: var(--brand-font); font-weight: 700; }
+  .mono { font-family: var(--mono); }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  :focus-visible { outline: var(--stroke-focus) solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+
+  .skip {
+    position: absolute; left: -999px; top: 8px; z-index: 20;
+    background: var(--violet); color: var(--violet-on); padding: 8px 12px; border-radius: 6px;
+  }
+  .skip:focus { left: 8px; }
+
+  /* Top bar (Cotality internal-tool header, matched to the Flood Risk tool) */
+  .topbar {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    min-height: 56px; padding: 8px 20px; border-bottom: 1px solid var(--line);
+    background: var(--header-bg);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
+  .brand-logo { height: 24px; width: auto; display: block; }
+  .brand-divider { width: 1px; height: 24px; background: var(--line); flex-shrink: 0; }
+  .top-copy { display: flex; flex: 1 1 460px; min-width: 280px; flex-direction: column; gap: 2px; }
+  .brand-sub { margin: 0; font-family: var(--brand-font); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-cream); white-space: nowrap; }
+  .top-proof {
+    margin: 0; max-width: 760px;
+    font-size: 12px; line-height: 1.3; color: var(--brand-gray);
+  }
+  .top-proof b { color: var(--brand-cream); font-weight: 600; }
+  .top-actions { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .field-inline { display: flex; align-items: center; gap: 8px; }
+  .field-inline label, .format-label { font-size: 12px; color: var(--muted); }
+  .topbar .field-inline label,
+  .topbar .bible-link { color: var(--brand-gray); }
+  .topbar .brand-divider { background: #fff3; }
+  .topbar .bible-link {
+    border: 1px solid #d9d1c4; border-radius: 2px; padding: 6px 10px;
+    background: rgba(255,255,255,.04);
+  }
+  .topbar .bible-link:hover,
+  .topbar .bible-link:focus-visible {
+    color: #ffffff; border-color: #ffffff; background: rgba(255,255,255,.12);
+  }
+  .format-readout {
+    display: inline-flex; align-items: center; width: 152px;
+    font-family: var(--mono); font-size: 12px; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line-soft); border-radius: 5px; padding: 3px 9px;
+    text-align: left; white-space: nowrap; user-select: none; -webkit-user-select: none;
+  }
+  .format-readout.pending { color: var(--dim); }
+  select, textarea, button, input {
+    font-family: var(--sans); font-size: 13px; color: var(--text);
+  }
+  select {
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 6px; padding: 7px 10px; min-height: 34px;
+  }
+  .bible-link { font-size: 12px; color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--dim); }
+  .bible-link:hover { color: var(--text); }
+
+  /* Workspace */
+  .workspace {
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 18px; padding: 18px 20px; align-items: start;
+  }
+  @media (max-width: 880px) { .workspace { grid-template-columns: 1fr; } }
+  /* Compact rhythm for laptops and smaller monitors: tighter gaps, padding, and
+     row heights so the whole tool reads without so much scrolling. */
+  @media (max-width: 1400px) {
+    .workspace { gap: 12px; padding: 12px 14px; }
+    .panel { padding: 11px; }
+    .panel-title { margin-bottom: 8px; font-size: 12px; }
+    .scope-note { margin-bottom: 8px; }
+    .check { gap: 5px; }
+    .check-row { min-height: 34px; padding: 6px 10px; }
+    .toggles { margin-top: 8px; }
+    .stage-wrap { margin-top: 8px; gap: 10px; }
+  }
+
+  .panel {
+    --panel-accent: var(--brand-violet);
+    position: relative; isolation: isolate;
+    background: var(--panel); border: var(--stroke-chrome) solid var(--line); border-radius: 2px;
+    padding: 14px;
+  }
+  .workspace > .panel { --panel-accent: var(--brand-coral); }
+  .stack .panel:nth-of-type(1) { --panel-accent: var(--brand-sunray); }
+  .stack .panel:nth-of-type(2) { --panel-accent: var(--brand-blush); }
+  .stack .panel:nth-of-type(3) { --panel-accent: var(--brand-magenta); }
+  .panel::before {
+    content: none;
+  }
+  .panel::after {
+    content: none;
+  }
+  .panel > * { position: relative; z-index: 1; }
+  .panel-title {
+    font-family: var(--mono); font-size: 12px; font-weight: 600; line-height: 1.25;
+    letter-spacing: .12em; text-transform: uppercase;
+    color: #4a4338; margin-bottom: 10px;
+  }
+  .panel-heading {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center; gap: 10px; margin-bottom: 10px;
+  }
+  .panel-heading .panel-title { margin-bottom: 0; }
+  .frame-format { justify-self: center; }
+
+  /* Upload / preview */
+  .dropzone {
+    display: grid; gap: 7px;
+    border: var(--stroke-chrome) solid var(--line); border-radius: var(--radius);
+    background: var(--panel-2); padding: 10px; transition: border-color .15s, background .15s;
+  }
+  .dropzone.dragover { border-color: var(--violet); background: #faf7fe; }
+  .upload-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; }
+  .btn {
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    border-radius: 2px; padding: 8px 14px; min-height: 34px; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .btn:hover { border-color: var(--violet-soft); background: var(--panel); }
+  .btn-primary {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--violet); border-color: var(--violet); color: var(--violet-on);
+    font-family: var(--brand-font); font-weight: 700;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 12px, 100% 100%, 0 100%);
+  }
+  .btn-primary:hover { background: var(--brand-violet-tint); border-color: var(--brand-violet-tint); }
+  .filename { max-width: 230px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hint { font-size: 12px; color: var(--dim); }
+
+  #upload-hint { display: none; }
+  .sample-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; min-width: 0; }
+  .sample-row .hint { display: none; }
+  .sample-groups { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sample-group { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+  .sample-group-label { font-family: var(--mono); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  .sample-group-ratio { font-family: var(--mono); font-size: 10px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line-soft); border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+  .btn-sample { padding: 2px 8px; min-height: 24px; font-size: 12px; transition: border-color .12s ease, color .12s ease, background .12s ease; }
+  .sample-format { display: inline-flex; align-items: center; gap: 7px; }
+  .sample-format .sample-group-ratio { pointer-events: none; }
+  .btn-sample:hover { border-color: var(--violet-soft); color: var(--text); background: var(--panel); }
+  .btn-sample:focus-visible { outline: var(--stroke-focus) solid var(--focus); outline-offset: 2px; }
+  .btn-sample[aria-pressed="true"] { border-color: var(--violet); background: var(--violet); color: #fff; }
+  .btn-sample[aria-pressed="true"] .sample-group-ratio { background: rgba(255,255,255,0.18); border-color: rgba(255,255,255,0.45); color: #fff; }
+  .btn-sample[aria-pressed="true"]:hover { border-color: var(--violet); background: var(--violet); filter: brightness(1.08); }
+  .sample-row[hidden] { display: none; }   /* the hidden attribute must win over display:flex */
+
+  /* Once a frame is loaded, keep the upload controls stable and trim only review chrome below it. */
+  body.loaded .check-summary,
+  body.loaded .check,
+  body.loaded .check-actions {
+    width: min(100%, 760px);
+  }
+  body.loaded .check { gap: 5px; }
+  @media (max-width: 880px) {
+    .top-copy { flex-basis: 100%; min-width: 0; }
+    .panel-heading { grid-template-columns: 1fr; }
+    .frame-format { justify-self: start; }
+  }
+
+  /* Preview surface: aspect box holding the frame + overlays */
+  .stage-wrap {
+    margin-top: 12px; display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; align-items: flex-start;
+    background: var(--brand-black); border: var(--stroke-chrome) solid var(--line); border-radius: var(--radius); padding: 12px;
+  }
+  /* Mobile-only segmented switch: pick which single frame to show. */
+  .view-switch { display: none; width: 100%; gap: 6px; }
+  .view-switch[hidden] { display: none; }
+  .view-switch button {
+    flex: 1; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; cursor: pointer;
+    padding: 8px 10px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line-soft);
+    color: var(--muted); transition: border-color .12s ease, color .12s ease, background .12s ease;
+  }
+  .view-switch button:hover { border-color: var(--violet-soft); color: var(--text); background: var(--panel); }
+  .view-switch button[aria-pressed="true"] { border-color: var(--violet); background: var(--violet); color: #fff; }
+  .view-switch button:disabled,
+  .view-select:disabled {
+    cursor: default; opacity: .55;
+  }
+  @media (max-width: 880px) {
+    .stage-wrap.selectable .view-switch { display: flex; }
+    .stage-wrap.selectable .stage-col .view-select { display: none; }   /* the switch replaces the per-tile buttons */
+    .stage-wrap.selectable .stage-col:not(.selected) { display: none; } /* one preview at a time */
+    .stage-wrap.selectable .stage-col .stage-cap { display: none; }     /* the switch already labels it */
+    .stage-wrap.stacked.selectable .stage-col { max-width: 100%; }
+  }
+  .stage-col { margin: 0; display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px; max-width: 250px; min-width: 0; }
+  /* Wide formats stack the two frames so each stays large and legible. */
+  .stage-wrap.stacked { flex-direction: column; align-items: center; }
+  .stage-wrap.stacked .stage-col { flex: 0 0 auto; width: 100%; max-width: 440px; }
+  .stage-cap { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--brand-gray); text-align: center; }
+  #corrected-col .stage-cap { color: var(--brand-cream); }
+  .stage-col.selected .stage { box-shadow: 0 0 0 2px var(--violet), 0 8px 30px rgba(0,0,0,.4); }
+  .stage-wrap.selectable .stage { cursor: pointer; }
+  .view-select {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: 100%;
+    font-family: var(--mono); font-size: 11px; letter-spacing: .04em; cursor: pointer;
+    padding: 6px 10px; border-radius: 6px;
+    background: var(--panel-2); border: 1px solid var(--line-soft); color: var(--muted);
+    transition: border-color .12s ease, color .12s ease, background .12s ease;
+  }
+  .view-select[hidden] { display: none; }
+  .view-select .dot { width: 9px; height: 9px; border-radius: 50%; border: var(--stroke-overlay-secondary) solid currentColor; flex-shrink: 0; transition: background .12s ease, border-color .12s ease; }
+  /* The image tile and its button are one control: hovering EITHER lights up BOTH. */
+  .stage-wrap.selectable .stage-col:not(.selected):hover .stage { box-shadow: 0 0 0 2px var(--violet-soft), 0 8px 30px rgba(0,0,0,.4); }
+  .stage-wrap.selectable .stage-col:not(.selected):hover .view-select { border-color: var(--violet-soft); color: var(--text); background: var(--panel); }
+  .stage-wrap.selectable .stage-col:not(.selected):hover .view-select .dot { border-color: var(--violet-soft); }
+  .view-select[aria-pressed="true"] { border-color: var(--violet); background: var(--violet); color: #fff; }
+  .view-select[aria-pressed="true"] .dot { background: #fff; border-color: #fff; }
+  .stage-wrap.selectable .stage-col.selected:hover .view-select { filter: brightness(1.08); }
+  .view-select:focus-visible { outline: var(--stroke-focus) solid var(--focus); outline-offset: 2px; }
+  .stage {
+    position: relative; background: #ffffff; border-radius: 0;   /* square corners: emulates an Instagram frame */
+    width: 100%; overflow: hidden;
+    box-shadow: 0 0 0 1px var(--line), 0 8px 30px rgba(0,0,0,.35);
+  }
+  #corrected-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .scope-note { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 0 0 8px; }
+
+  .detect-status { margin-top: 10px; font-size: 12.5px; color: var(--muted); min-height: 1em; }
+  .changed-panel { margin-top: 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+  .changed-title { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+  .changed-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text); }
+  .changed-list li { margin: 3px 0; }
+  .stage-empty {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; color: #6f665b; font-size: 13px; padding: 20px;
+  }
+  .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #ffffff; }
+
+  /* Overlays (drawn over the preset frame) */
+  /* Overlays sit on arbitrary photos, so each carries a dark halo (drop-shadow) for
+     contrast on light frames, distinct colorblind-safe hues, and a text label so it
+     never reads by color alone (508). Line style also differs (dashed vs solid). */
+  .ov { position: absolute; pointer-events: none; filter: drop-shadow(0 0 2px var(--qa-zone-halo)) drop-shadow(0 0 5px var(--qa-zone-halo)); }
+  .ov-safe { border: var(--stroke-overlay) dashed var(--qa-zone-safe); }                                      /* safe zone: dashed */
+  .ov-center { top: 0; bottom: 0; width: 0; border-left: var(--stroke-overlay-secondary) solid var(--qa-zone-centerline); }  /* centerline: thin solid */
+  .ov-base { left: 0; right: 0; height: 0; border-top: var(--stroke-overlay) dotted var(--qa-zone-baseline); }        /* baseline: dotted */
+  .ov-card { border: var(--stroke-overlay) solid var(--qa-zone-card); background: color-mix(in srgb, var(--qa-zone-card) 12%, transparent); }   /* card region: solid + fill */
+  .ov-mark { border: var(--stroke-overlay) dashed var(--qa-zone-mark); background: color-mix(in srgb, var(--qa-zone-mark) 10%, transparent); }  /* mark zone: short dashed */
+  .ov-detected { border: var(--stroke-overlay-detected) solid var(--qa-zone-detected); background: color-mix(in srgb, var(--qa-zone-detected) 12%, transparent); } /* detected: solid */
+  .ov-label {
+    position: absolute; top: 2px; left: 2px; font-family: var(--mono); font-size: 10px; line-height: 1.2;
+    color: #ffffff; background: var(--qa-zone-halo); border: 1px solid; border-color: inherit;
+    border-radius: 4px; padding: 1px 5px; white-space: nowrap;
+  }
+  /* Push the two lower-third labels off the card so they do not cover it or collide. */
+  .ov-detected .ov-label { top: auto; bottom: calc(100% + 3px); left: 0; }   /* above the detected box */
+  .ov-card .ov-label { top: calc(100% + 3px); left: 0; }                     /* below the card region */
+
+  /* Draggable card box (assist) */
+  .ov-drag {
+    pointer-events: auto; cursor: move; border: var(--stroke-overlay) solid var(--violet);
+    background: rgba(168,5,251,.16); touch-action: none;
+  }
+  .ov-drag .handle {
+    position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px;
+    background: var(--violet); border: var(--stroke-overlay) solid #fff; border-radius: 3px; cursor: nwse-resize;
+  }
+  .ov-drag .drag-label {
+    position: absolute; top: 2px; left: 3px; font-family: var(--mono); font-size: 9px;
+    color: #fff; background: var(--violet); padding: 0 3px; border-radius: 2px;
+  }
+
+  .warn-chip {
+    display: none; align-items: center; gap: 8px; margin-top: 10px;
+    background: #fff4cf; border: 1px solid var(--warn); color: var(--brand-black);
+    border-radius: 6px; padding: 8px 10px; font-size: 12.5px;
+  }
+  .warn-chip.show { display: flex; }
+  .warn-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex-shrink: 0; }
+
+  /* Toggle group */
+  .overlay-disclosure {
+    margin-top: 12px; border: 1px solid var(--line); border-radius: 7px;
+    background: var(--panel-2);
+  }
+  .overlay-disclosure summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 10px; cursor: pointer; list-style: none; color: var(--text);
+  }
+  .overlay-disclosure summary::-webkit-details-marker { display: none; }
+  .overlay-summary-main { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+  .overlay-summary-kicker {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--brand-black); white-space: nowrap;
+  }
+  .overlay-summary-count {
+    font-family: var(--mono); font-size: 11px; color: #4a4338; white-space: nowrap;
+  }
+  .overlay-summary-action {
+    display: inline-flex; align-items: center; gap: 7px; margin-left: auto;
+    font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+    color: #4a4338; white-space: nowrap;
+  }
+  .overlay-summary-action .when-open { display: none; }
+  .overlay-disclosure[open] .overlay-summary-action .when-closed { display: none; }
+  .overlay-disclosure[open] .overlay-summary-action .when-open { display: inline; }
+  .overlay-chev {
+    width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg); transition: transform .12s ease; flex-shrink: 0;
+  }
+  .overlay-disclosure[open] .overlay-chev { transform: rotate(225deg); }
+  .overlay-summary-swatches { display: inline-flex; gap: 5px; flex-shrink: 0; }
+  .overlay-dot {
+    width: 14px; height: 14px; border-radius: 3px; cursor: pointer;
+    box-shadow: 0 0 0 1px #4a4338; opacity: .28; filter: grayscale(.4);
+    transition: box-shadow .12s ease, opacity .12s ease, filter .12s ease, transform .08s ease;
+  }
+  .overlay-dot:hover { opacity: .78; filter: none; box-shadow: 0 0 0 1px var(--violet), 0 0 0 3px rgba(168, 5, 251, .14); }
+  .overlay-dot:active { transform: translateY(1px); }
+  .overlay-dot:focus-visible { outline: var(--stroke-focus) solid var(--focus); outline-offset: 3px; }
+  .overlay-dot.is-on { opacity: 1; filter: none; box-shadow: 0 0 0 1px #4a4338, 0 0 0 3px rgba(168, 5, 251, .16); }
+  .overlay-dot.is-on:hover { box-shadow: 0 0 0 1px var(--brand-violet-tint), 0 0 0 4px rgba(168, 5, 251, .24); }
+  .overlay-disclosure[open] summary { border-bottom: 1px solid var(--line-soft); }
+  .toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .overlay-disclosure .toggles { margin: 0; padding: 10px; }
+  .overlay-disclosure .hint { margin: 0 10px 10px; }
+  .toggle {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--panel-2); border: 1px solid var(--line); color: #4a4338;
+    border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+    transition: border-color .12s ease, color .12s ease, background .12s ease, box-shadow .12s ease, transform .08s ease;
+  }
+  .toggle .swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; box-shadow: 0 0 0 1px #4a4338; }
+  .toggle:hover { border-color: var(--violet-soft); color: var(--text); background: var(--panel); box-shadow: 0 0 0 2px rgba(168, 5, 251, .14); }
+  .toggle:active { transform: translateY(1px); }
+  .toggle[aria-pressed="true"] { color: var(--brand-black); border-color: var(--violet); background: #faf7fe; }
+  .toggle[aria-pressed="true"]:hover {
+    border-color: var(--brand-violet-tint); color: var(--brand-black);
+    background: color-mix(in srgb, var(--violet) 13%, var(--panel));
+    box-shadow: 0 0 0 2px rgba(168, 5, 251, .24);
+  }
+  .toggle[aria-pressed="true"]:active {
+    background: color-mix(in srgb, var(--violet) 20%, var(--panel));
+  }
+
+  /* Checklist */
+  .check-summary { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; min-height: 18px; margin-bottom: 10px; font-family: var(--mono); font-size: 12px; letter-spacing: .03em; }
+  .check-summary[hidden] { display: flex; visibility: hidden; }
+  .cs-seg { display: inline-flex; align-items: center; gap: 6px; }
+  .cs-seg::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+  .cs-pass { color: var(--pass); }
+  .cs-warn { color: var(--warn); }
+  .cs-fail { color: var(--fail); }
+  .cs-na   { color: var(--review); }
+  .check-summary.analyzing { color: var(--violet-soft); animation: chippulse .85s ease-in-out infinite; }
+  .check { display: flex; flex-direction: column; gap: 5px; }
+  .check-row {
+    --row-accent: var(--review);
+    position: relative;
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    background: var(--panel-2); border: 1px solid var(--line-soft); color: var(--text);
+    border-radius: 6px; padding: 8px 10px; min-height: 38px;
+  }
+  .check-row::before {
+    content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: var(--stroke-status);
+    background: var(--row-accent); display: block; border-radius: 0; pointer-events: none;
+  }
+  .check-row > * { position: relative; z-index: 1; }
+  .check-row[data-state="pass"] {
+    --row-accent: var(--pass);
+    background: color-mix(in srgb, var(--pass) 10%, var(--panel-2));
+    border-color: color-mix(in srgb, var(--pass) 38%, var(--line-soft));
+  }
+  .check-row[data-state="warn"] {
+    --row-accent: var(--warn);
+    background: color-mix(in srgb, var(--warn) 14%, var(--panel-2));
+    border-color: color-mix(in srgb, var(--warn) 42%, var(--line-soft));
+  }
+  .check-row[data-state="fail"] {
+    --row-accent: var(--fail);
+    background: color-mix(in srgb, var(--fail) 10%, var(--panel-2));
+    border-color: color-mix(in srgb, var(--fail) 40%, var(--line-soft));
+  }
+  .check-row[data-state="na"] {
+    --row-accent: var(--review);
+    background: color-mix(in srgb, var(--review) 9%, var(--panel-2));
+    border-color: color-mix(in srgb, var(--review) 28%, var(--line-soft));
+  }
+  .check-row[data-state="checking"] {
+    --row-accent: var(--violet);
+    background: color-mix(in srgb, var(--violet) 9%, var(--panel-2));
+    border-color: color-mix(in srgb, var(--violet) 34%, var(--line-soft));
+  }
+  .check-row[data-state="idle"] {
+    background: color-mix(in srgb, var(--review) 7%, var(--panel-2));
+    border-color: color-mix(in srgb, var(--review) 22%, var(--line-soft));
+  }
+  .check-row[data-state="idle"] {
+    justify-content: flex-start;
+  }
+  .check-row.pending { opacity: .82; }
+  .check-label { flex: 0 1 auto; font-size: 13px; }
+  .check-assist-tag { font-family: var(--mono); font-size: 9px; letter-spacing: .06em; color: var(--dim); text-transform: uppercase; }
+  .chip {
+    --chip-accent: var(--line);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: .04em;
+    padding: 3px 9px; border-radius: 5px; border: 1px solid var(--chip-accent); flex-shrink: 0;
+    min-width: 62px; text-align: center; color: var(--brand-cream); background: var(--brand-black);
+  }
+  .check-row .chip { order: -1; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--chip-accent); flex-shrink: 0; }
+  .chip[data-state="pass"]   { --chip-accent: var(--pass); }
+  .chip[data-state="warn"]   { --chip-accent: var(--warn); }
+  .chip[data-state="fail"]   { --chip-accent: var(--fail); }
+  .chip[data-state="na"]     { --chip-accent: var(--review); }
+  .chip[data-state="idle"]   { --chip-accent: var(--dim); }
+  .chip[data-state="checking"] { --chip-accent: var(--violet); letter-spacing: .16em; animation: chippulse .85s ease-in-out infinite; }
+  @keyframes chippulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .chip[data-state="checking"] { animation: none; opacity: .7; } }
+
+  .note-area {
+    width: 100%; min-height: 84px; resize: vertical; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 6px; color: var(--text); padding: 10px;
+    font-size: 13px; line-height: 1.5;
+  }
+  label.block { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+
+  .summary-box {
+    white-space: pre-wrap; font-family: var(--mono); font-size: 12px; line-height: 1.55;
+    background: var(--brand-black); border: 1px solid var(--line); border-radius: 6px; padding: 12px;
+    color: var(--brand-gray); max-height: 320px; overflow: auto;
+  }
+  .summary-actions { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .copy-status { font-size: 12px; color: var(--pass); }
+  .copy-status.fail { color: var(--fail); }
+  .fallback-area { width: 100%; min-height: 120px; margin-top: 8px; display: none; }
+  .fallback-area.show { display: block; }
+
+  .stack { display: flex; flex-direction: column; gap: 18px; }
+  .row-gap { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+</style>
+</head>
+<body>
+<a class="skip" href="#tool">Skip to the tool</a>
+
+<header class="topbar">
+  <a class="brand" href="https://cotality.com" target="_blank" rel="noopener" aria-label="Cotality">
+    <img class="brand-logo" src="cotality-logo.svg" alt="Cotality" width="113" height="32">
+  </a>
+  <span class="brand-divider" aria-hidden="true"></span>
+  <div class="top-copy">
+    <h1 class="brand-sub">Placement QA</h1>
+    <p class="top-proof">Built from a <b>Cotality social-placement audit</b>, to catch drift before export. This tool checks against that system.</p>
+  </div>
+  <div class="top-actions">
+    <a class="bible-link" id="bible-link" href="/cotality-bible/" aria-label="Open the Placement Bible, the system this tool checks against">Placement Bible</a>
+  </div>
+</header>
+
+<main class="workspace" id="tool">
+  <!-- LEFT: upload + preview -->
+  <section class="panel" aria-labelledby="preview-h">
+    <div class="panel-heading">
+      <div class="panel-title" id="preview-h">Frame preview</div>
+      <div class="field-inline frame-format">
+        <span class="format-label">Format</span>
+        <span class="format-readout" id="format-name" role="status" aria-live="polite">Not detected</span>
+      </div>
+    </div>
+
+    <div class="dropzone" id="dropzone">
+      <div class="upload-row">
+        <label class="btn btn-primary" for="file-input">Choose image</label>
+        <input class="visually-hidden" type="file" id="file-input" accept="image/png,image/jpeg,image/webp">
+        <span class="filename" id="filename">No file loaded.</span>
+      </div>
+      <p class="hint" id="upload-hint">Start by choosing a frame image. Drop one here, or use Choose image. PNG, JPG, or WEBP up to 15 MB.</p>
+      <div class="sample-row" id="sample-row" hidden>
+        <span class="hint">Sample frames:</span>
+        <span id="sample-groups" class="sample-groups"></span>
+      </div>
+    </div>
+
+    <div class="stage-wrap">
+      <div class="view-switch" role="group" aria-label="Choose which frame to review" hidden>
+        <button type="button" data-view="source" aria-pressed="true" disabled>As uploaded</button>
+        <button type="button" data-view="corrected" aria-pressed="false" disabled>Corrected to spec</button>
+      </div>
+      <figure class="stage-col" data-view="source">
+        <figcaption class="stage-cap">As uploaded</figcaption>
+        <div class="stage" id="stage" style="aspect-ratio: 9 / 16;">
+          <div class="stage-empty" id="stage-empty">Drop a frame here or choose an image.</div>
+          <img id="preview-img" alt="" hidden>
+          <div class="ov ov-safe" id="ov-safe" hidden><span class="ov-label">Safe zone</span></div>
+          <div class="ov ov-center" id="ov-center" hidden></div>
+          <div class="ov ov-base" id="ov-base" hidden></div>
+          <div class="ov ov-card" id="ov-card" hidden><span class="ov-label">Card region</span></div>
+          <div class="ov ov-mark" id="ov-mark" hidden><span class="ov-label">Mark</span></div>
+          <div class="ov ov-detected" id="ov-detected" hidden><span class="ov-label">Detected card</span></div>
+          <div class="ov ov-drag" id="ov-drag" hidden tabindex="0" role="button" aria-label="Measurement overlay box. Arrow keys move, hold Shift to resize.">
+            <span class="drag-label">Your card</span>
+            <span class="handle" id="drag-handle" aria-hidden="true"></span>
+          </div>
+        </div>
+        <button class="view-select" type="button" data-view="source" aria-pressed="true" aria-label="Show the as-uploaded placement in the QA checklist" hidden disabled>
+          <span class="dot" aria-hidden="true"></span>As uploaded
+        </button>
+      </figure>
+      <figure class="stage-col" id="corrected-col" data-view="corrected" hidden>
+        <figcaption class="stage-cap">Corrected to spec</figcaption>
+        <div class="stage" id="stage-corrected" style="aspect-ratio: 9 / 16;">
+          <canvas id="corrected-canvas"></canvas>
+          <div class="ov ov-safe" id="ov-safe-corrected" hidden><span class="ov-label">Safe zone</span></div>
+        </div>
+        <button class="view-select" type="button" data-view="corrected" aria-pressed="false" aria-label="Show the corrected placement in the QA checklist" hidden disabled>
+          <span class="dot" aria-hidden="true"></span>Corrected to spec
+        </button>
+      </figure>
+    </div>
+
+    <div class="detect-status" id="detect-status" role="status" aria-live="polite"></div>
+
+    <div class="changed-panel" id="changed-panel" hidden>
+      <div class="changed-title">What changed to match the system</div>
+      <ul class="changed-list" id="changed-list"></ul>
+    </div>
+
+    <div class="warn-chip" id="warn-chip" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="warn-text"></span>
+    </div>
+
+    <details class="overlay-disclosure" id="overlay-disclosure">
+      <summary>
+        <span class="overlay-summary-main">
+          <span class="overlay-summary-kicker">Guide overlays</span>
+          <span class="overlay-summary-count" id="overlay-count">4 on</span>
+        </span>
+        <span class="overlay-summary-swatches" aria-label="Quick overlay toggles">
+          <span class="overlay-dot" data-ov-dot="safe" role="switch" tabindex="0" aria-label="Toggle safe zone overlay" aria-checked="true" style="background:var(--qa-zone-safe)"></span>
+          <span class="overlay-dot" data-ov-dot="center" role="switch" tabindex="0" aria-label="Toggle centerline overlay" aria-checked="true" style="background:var(--qa-zone-centerline)"></span>
+          <span class="overlay-dot" data-ov-dot="base" role="switch" tabindex="0" aria-label="Toggle baseline overlay" aria-checked="true" style="background:var(--qa-zone-baseline)"></span>
+          <span class="overlay-dot" data-ov-dot="card" role="switch" tabindex="0" aria-label="Toggle card region overlay" aria-checked="true" style="background:var(--qa-zone-card)"></span>
+          <span class="overlay-dot" data-ov-dot="mark" role="switch" tabindex="0" aria-label="Toggle mark zone overlay" aria-checked="false" style="background:var(--qa-zone-mark)"></span>
+          <span class="overlay-dot" data-ov-dot="drag" role="switch" tabindex="0" aria-label="Toggle measurement overlay" aria-checked="false" style="background:var(--violet)"></span>
+        </span>
+        <span class="overlay-summary-action" aria-hidden="true">
+          <span class="when-closed">Open</span>
+          <span class="when-open">Close</span>
+          <span class="overlay-chev"></span>
+        </span>
+      </summary>
+      <div class="toggles" id="toggles" role="group" aria-label="Overlay toggles">
+        <button class="toggle" data-ov="safe"   aria-pressed="true"><span class="swatch" style="background:var(--qa-zone-safe)"></span>Safe zone</button>
+        <button class="toggle" data-ov="center" aria-pressed="true"><span class="swatch" style="background:var(--qa-zone-centerline)"></span>Centerline</button>
+        <button class="toggle" data-ov="base"   aria-pressed="true"><span class="swatch" style="background:var(--qa-zone-baseline)"></span>Baseline</button>
+        <button class="toggle" data-ov="card"   aria-pressed="true"><span class="swatch" style="background:var(--qa-zone-card)"></span>Card region</button>
+        <button class="toggle" data-ov="mark"   aria-pressed="false"><span class="swatch" style="background:var(--qa-zone-mark)"></span>Mark zone</button>
+        <button class="toggle" data-ov="drag"   aria-pressed="false"><span class="swatch" style="background:var(--violet)"></span>Measurement overlay</button>
+      </div>
+      <p class="hint" id="measure-hint">Turn on "Measurement overlay", then drag and resize the box over the real card. The safe-zone and max-width checks update from it.</p>
+    </details>
+  </section>
+
+  <!-- RIGHT: checklist + note + summary -->
+  <div class="stack">
+    <section class="panel" aria-labelledby="check-h">
+      <div class="panel-title" id="check-h">QA checklist</div>
+      <p class="scope-note">This tool checks placement, width, anchor, contrast, and headline alignment against the locked system. Exact text scale and the optional brand mark live in the Placement Bible and the AE template.</p>
+      <div class="check-summary" id="check-summary" aria-live="polite" hidden></div>
+      <div class="check" id="checklist"></div>
+      <div class="row-gap check-actions" style="margin-top:12px">
+        <button class="btn" id="reset-btn" type="button">Re-scan and clear note</button>
+        <span class="hint">Every row is set by the tool from the loaded image. The optional mark is not auto-detected.</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="note-h">
+      <div class="panel-title" id="note-h">Reviewer note</div>
+      <label class="block" for="note">Optional note (flows into the summary)</label>
+      <textarea class="note-area" id="note" placeholder="What should change before export, and why."></textarea>
+    </section>
+
+    <section class="panel" aria-labelledby="summary-h">
+      <div class="panel-title" id="summary-h">Placement review summary</div>
+      <div class="summary-box mono" id="summary" aria-live="polite"></div>
+      <div class="summary-actions">
+        <button class="btn btn-primary" id="copy-btn" type="button">Copy summary</button>
+        <span class="copy-status" id="copy-status" role="status" aria-live="polite"></span>
+      </div>
+      <label class="block visually-hidden" for="fallback" id="fallback-label">Summary text, select all and copy</label>
+      <textarea class="note-area fallback-area" id="fallback" readonly aria-labelledby="fallback-label"></textarea>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+(function () {
+  // ---- Format presets: the single source of truth ----
+  function aeRigPreset(name, ratioW, ratioH, frameW, frameH, safeTop, safeBot, safeSide, source, markCorner) {
+    var boxH = Math.round(frameH * 0.185);
+    var boxW = frameW - safeSide * 2;
+    var boxX = safeSide;
+    var boxY = frameH - safeBot - boxH;
+    var target = {
+      x: boxX / frameW * 100,
+      y: boxY / frameH * 100,
+      w: boxW / frameW * 100,
+      h: boxH / frameH * 100
+    };
+    return {
+      name: name,
+      w: ratioW,
+      h: ratioH,
+      safeInset: safeSide / frameW * 100,
+      safeBox: {
+        top: safeTop / frameH * 100,
+        right: safeSide / frameW * 100,
+        bottom: safeBot / frameH * 100,
+        left: safeSide / frameW * 100
+      },
+      cardMaxW: target.w,
+      targetBox: target,
+      anchor: "AE rig lower third",
+      anchorPct: (target.y + target.h / 2) / 100,
+      linePct: (target.y + target.h) / 100,
+      textAlign: "center",
+      mark: "solid white triangle plus divider inside the card",
+      markCorner: markCorner,
+      specSource: source,
+      rig: {
+        frameW: frameW,
+        frameH: frameH,
+        safeTop: safeTop,
+        safeBot: safeBot,
+        safeSide: safeSide,
+        boxX: boxX,
+        boxY: boxY,
+        boxW: boxW,
+        boxH: boxH,
+        chamfer: Math.round(boxH * 0.28),
+        pad: 40,
+        textGap: 16,
+        bracketArm: Math.round(boxH * 0.10),
+        divider: 2,
+        previewDivider: 4,
+        fontSize: Math.round(frameH * 0.045)
+      }
+    };
+  }
+
+  var PRESETS = {
+    reel:     aeRigPreset("Reel, 9:16", 9, 16, 1080, 1920, 220, 450, 35, "AE rig MASTER_9x16", "br"),
+    feed34:   aeRigPreset("Feed video, 3:4", 3, 4, 1080, 1440, Math.round(1440 * 0.04), Math.round(1440 * 0.06), 35, "AE rig MASTER_3x4", "br"),
+    square:   aeRigPreset("Square post, 1:1", 1, 1, 1080, 1080, Math.round(1080 * 0.04), Math.round(1080 * 0.06), 35, "AE rig MASTER_1x1", "br")
+  };
+  var PRESET_ORDER = ["reel", "feed34", "square"];
+
+  // Optional real fixtures. Leave empty to hide the sample control.
+  // Each: { key: presetKey, file: "cotality-...png", src: "fixtures/cotality-...png" }
+  // Rights-safe demo samples: a clean generated plate per format with the card
+  // drawn at a realistic drift, so visitors can try the flow without a real frame.
+  // Live, a real uploaded frame drives the same Source -> Before -> After.
+  // A "drift" (fails, shows the fix) and a "compliant" (passes) per format, so any
+  // visitor can run both outcomes without a real frame. When avatar-underlays that
+  // match Cotality's reporter land in underlays/, these render on those plates.
+  var FIXTURES = [
+    { key: "reel",       label: "Reel drift",       underlay: "reel-black.png", file: "cotality-reel-9x16-drift.png", headline: "Florida's housing market: 3 surprising truths", drift: { x: 5,  y: 51, w: 90, h: 19 } },
+    { key: "reel",       label: "Reel compliant",   underlay: "reel-cream.png", file: "cotality-reel-9x16-ok.png",    headline: "Florida's housing market: 3 surprising truths", drift: { x: 3.24, y: 58.07, w: 93.52, h: 18.49 } },
+    { key: "feed34",     label: "Feed drift",       file: "cotality-feed-3x4-drift.png",           headline: "Inventory pressure resets the spring market",       drift: { x: 6, y: 55, w: 88, h: 20 } },
+    { key: "feed34",     label: "Feed compliant",   file: "cotality-feed-3x4-ok.png",              headline: "Inventory pressure resets the spring market",       drift: { x: 3.24, y: 75.49, w: 93.52, h: 18.47 } },
+    { key: "square",     label: "Square drift",     file: "cotality-square-1x1-drift.png",      headline: "Property tax stress hits home",                     drift: { x: 8,  y: 56, w: 86, h: 22 } },
+    { key: "square",     label: "Square compliant", file: "cotality-square-1x1-ok.png",         headline: "Property tax stress hits home",                     drift: { x: 3.24, y: 75.46, w: 93.52, h: 18.52 } }
+  ];
+
+  // The checklist is fully tool-driven: every row is computed from the loaded
+  // image, never toggled by hand. Text alignment is graded from the headline's
+  // pixel geometry inside the card (no OCR needed). The mark row stays optional
+  // (the Bible marks it optional and its presence is not detected), so it
+  // resolves to N/A rather than a manual judgement call.
+  var CHECKS = [
+    { id: "loaded",   label: "Image loaded" },
+    { id: "format",   label: "Format detected from ratio" },
+    { id: "ratio",    label: "Matches the format ratio" },
+    { id: "found",    label: "Placement card detected" },
+    { id: "safe",     label: "Card stays inside the safe zone" },
+    { id: "maxw",     label: "Card size matches the preset" },
+    { id: "anchor",   label: "Card anchor matches the preset" },
+    { id: "contrast", label: "Card color carries white text" },
+    { id: "align",    label: "Headline alignment follows the preset" },
+    { id: "mark",     label: "Mark sits in the approved zone", pending: "Optional" }
+  ];
+  var STATE_LABEL = { idle: "Waiting", pass: "Pass", warn: "Warn", fail: "Fail", na: "N/A", checking: "..." };
+
+  // ---- State ----
+  var state = {
+    presetKey: "reel",
+    imgLoaded: false,
+    fileName: "",
+    natW: 0, natH: 0,
+    ratioMatch: null,          // true / false / null
+    checks: {},                // id -> state string
+    detected: null,            // last detected card box (percent)
+    alignResult: null,         // "pass" | "warn" | "na" from the source headline geometry
+    headline: "",              // headline for the clean before/after render
+    underlays: {},             // presetKey -> loaded clean-plate Image (format default)
+    currentPlate: null,        // specific plate for before/after (a sample's wardrobe variant)
+    measure: { on: false, x: 9, y: 62, w: 70, h: 26 }  // percentages within the stage
+  };
+  CHECKS.forEach(function (c) { state.checks[c.id] = c.pending ? "na" : "idle"; });
+
+  // ---- Elements ----
+  var $ = function (id) { return document.getElementById(id); };
+  var formatName = $("format-name");
+  var stage = $("stage");
+  var previewImg = $("preview-img");
+  var stageEmpty = $("stage-empty");
+  var fileInput = $("file-input");
+  var dropzone = $("dropzone");
+  var filenameEl = $("filename");
+  var warnChip = $("warn-chip");
+  var warnText = $("warn-text");
+  var checklistEl = $("checklist");
+  var noteEl = $("note");
+  var summaryEl = $("summary");
+  var copyBtn = $("copy-btn");
+  var copyStatus = $("copy-status");
+  var fallbackEl = $("fallback");
+  var resetBtn = $("reset-btn");
+  var ovDrag = $("ov-drag");
+  var overlayCount = $("overlay-count");
+  var overlayDisclosure = $("overlay-disclosure");
+  var correctedSafeOverlay = $("ov-safe-corrected");
+
+  var OVS = { safe: $("ov-safe"), center: $("ov-center"), base: $("ov-base"), card: $("ov-card"), mark: $("ov-mark"), drag: ovDrag };
+  var ovVisible = { safe: true, center: true, base: true, card: true, mark: false, drag: false };
+
+  // ---- Format readout (read-only; the format is derived from the frame ratio) ----
+  function setFormatReadout() {
+    formatName.textContent = state.imgLoaded ? PRESETS[state.presetKey].name : "Not detected";
+    formatName.classList.toggle("pending", !state.imgLoaded);
+  }
+  setFormatReadout();
+
+  // Sample buttons behave like a segmented control: the loaded one is "pressed".
+  function markSampleSelected(btn) {
+    document.querySelectorAll("#sample-groups .btn-sample").forEach(function (x) {
+      x.setAttribute("aria-pressed", x === btn ? "true" : "false");
+    });
+  }
+  function clearSampleSelection() {
+    document.querySelectorAll("#sample-groups .btn-sample").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+  }
+
+  // ---- Build checklist (read-only, tool-driven) ----
+  function buildChecklist() {
+    checklistEl.innerHTML = "";
+    CHECKS.forEach(function (c) {
+      var row = document.createElement("div");
+      row.className = "check-row" + (c.pending ? " pending" : "");
+      row.setAttribute("data-id", c.id);
+      row.setAttribute("data-state", state.checks[c.id]);
+
+      var lbl = document.createElement("span");
+      lbl.className = "check-label";
+      lbl.textContent = c.label;
+      row.appendChild(lbl);
+
+      if (c.pending) {
+        var tag = document.createElement("span");
+        tag.className = "check-assist-tag";
+        tag.textContent = c.pending;
+        row.appendChild(tag);
+      }
+
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      chip.setAttribute("data-state", state.checks[c.id]);
+      chip.textContent = STATE_LABEL[state.checks[c.id]];
+      row.appendChild(chip);
+      checklistEl.appendChild(row);
+    });
+  }
+
+  function paintChip(id, value) {
+    var row = checklistEl.querySelector('[data-id="' + id + '"]');
+    if (!row) { return; }
+    var chip = row.querySelector(".chip");
+    chip.setAttribute("data-state", value);
+    chip.textContent = STATE_LABEL[value];
+    row.setAttribute("data-state", value);
+  }
+  function setCheck(id, value) {
+    state.checks[id] = value;
+    if (!revealActive) { paintChip(id, value); }   // during a reveal the sequencer owns the chips
+    renderSummary();
+  }
+
+  // ---- Staggered "analyzing" reveal ----
+  // The scores are computed instantly, but flashing every row to Pass at once
+  // reads as nothing happened. Instead each row shows a pulsing "..." and then
+  // settles to its real state a beat later, top to bottom, so the tool looks
+  // like it is inspecting the frame. Kept short so it never feels sluggish.
+  var revealTimers = [], revealActive = false;
+  var prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function cancelReveal() {
+    revealTimers.forEach(function (t) { clearTimeout(t); });
+    revealTimers = [];
+    if (revealActive) { revealActive = false; CHECKS.forEach(function (c) { paintChip(c.id, state.checks[c.id]); }); updateStatusSummary(); }
+  }
+  function playReveal() {
+    cancelReveal();
+    if (prefersReducedMotion) { return; }          // settled values are already painted
+    revealActive = true;
+    updateStatusSummary();                          // shows "Analyzing frame..."
+    var STEP = 110;
+    CHECKS.forEach(function (c) { paintChip(c.id, "checking"); });
+    CHECKS.forEach(function (c, i) {
+      revealTimers.push(setTimeout(function () {
+        paintChip(c.id, state.checks[c.id]);
+        if (i === CHECKS.length - 1) { revealActive = false; revealTimers = []; updateStatusSummary(); }
+      }, (i + 1) * STEP));
+    });
+  }
+
+  // ---- Preset / overlays ----
+  function preset() { return PRESETS[state.presetKey]; }
+  function safeSpec(p) {
+    var inset = p.safeInset || 0;
+    return p.safeBox || { top: inset, right: inset, bottom: inset, left: inset };
+  }
+  function targetSpec(p) {
+    if (p.targetBox) {
+      return { x: p.targetBox.x, y: p.targetBox.y, w: p.targetBox.w, h: p.targetBox.h };
+    }
+    var safe = safeSpec(p);
+    var cardW = p.cardMaxW;
+    var cardH = 24;
+    var cardTop = Math.max(safe.top, (p.anchorPct * 100) - cardH / 2);
+    if (cardTop + cardH > 100 - safe.bottom) { cardTop = 100 - safe.bottom - cardH; }
+    return { x: (100 - cardW) / 2, y: cardTop, w: cardW, h: cardH };
+  }
+
+  function applyPresetToStage() {
+    var p = preset();
+    stage.style.aspectRatio = p.w + " / " + p.h;
+    var wrap = document.querySelector(".stage-wrap");
+    if (wrap) { wrap.classList.toggle("stacked", (p.w / p.h) > 1.2); }
+    layoutOverlays();
+  }
+
+  function layoutOverlays() {
+    var p = preset();
+    var safeBox = safeSpec(p);
+    // safe zone
+    var safe = OVS.safe;
+    safe.style.left = safeBox.left + "%"; safe.style.top = safeBox.top + "%";
+    safe.style.right = safeBox.right + "%"; safe.style.bottom = safeBox.bottom + "%";
+    safe.style.width = "auto"; safe.style.height = "auto";
+    // centerline
+    OVS.center.style.left = "50%";
+    // baseline at the card rest line for rig formats, otherwise at the anchor center
+    OVS.base.style.top = ((p.linePct || p.anchorPct) * 100) + "%";
+    // card region: exact rig box where available, otherwise centered max-width band
+    var target = targetSpec(p);
+    var card = OVS.card;
+    card.style.left = target.x + "%"; card.style.top = target.y + "%";
+    card.style.width = target.w + "%"; card.style.height = target.h + "%";
+    card.style.right = "auto"; card.style.bottom = "auto";
+    // mark zone: a small box in the preset's mark corner, inside the safe zone
+    var m = 12;                            // mark box size in percent
+    var padX = Math.max(safeBox.left, safeBox.right) + 1.5;
+    var padY = Math.max(safeBox.top, safeBox.bottom) + 1.5;
+    var mark = OVS.mark;
+    var pos = markPos(p.markCorner, padX, padY, m);
+    mark.style.left = pos.left + "%"; mark.style.top = pos.top + "%";
+    mark.style.width = m + "%"; mark.style.height = (m * (p.w / p.h > 1 ? p.h / p.w : 1)) + "%";
+    mark.style.right = "auto"; mark.style.bottom = "auto";
+    // drag box
+    layoutDrag();
+  }
+
+  function markPos(corner, padX, padY, size) {
+    switch (corner) {
+      case "tl": return { left: padX, top: padY };
+      case "tr": return { left: 100 - padX - size, top: padY };
+      case "bl": return { left: padX, top: 100 - padY - size * 1.4 };
+      default:   return { left: 100 - padX - size, top: 100 - padY - size * 1.4 };
+    }
+  }
+
+  function layoutDrag() {
+    var d = state.measure;
+    ovDrag.style.left = d.x + "%"; ovDrag.style.top = d.y + "%";
+    ovDrag.style.width = d.w + "%"; ovDrag.style.height = d.h + "%";
+  }
+
+  function setOverlayVisible(key, on, opts) {
+    opts = opts || {};
+    ovVisible[key] = on;
+    OVS[key].hidden = !on || (!state.imgLoaded && key !== "drag" ? false : false);
+    OVS[key].hidden = !on;
+    if (key === "drag") {
+      if (on && overlayDisclosure && opts.openOnDrag !== false) { overlayDisclosure.open = true; }
+      $("measure-hint").style.display = on ? "block" : "none";
+      if (on) { evaluateMeasure(); }
+    }
+    updateOverlayCount();
+  }
+
+  function updateOverlayCount() {
+    if (!overlayCount) { return; }
+    var active = Object.keys(ovVisible).filter(function (k) { return ovVisible[k]; }).length;
+    overlayCount.textContent = active + " on";
+    document.querySelectorAll("[data-ov-dot]").forEach(function (dot) {
+      var key = dot.getAttribute("data-ov-dot");
+      dot.classList.toggle("is-on", !!ovVisible[key]);
+      dot.setAttribute("aria-checked", ovVisible[key] ? "true" : "false");
+    });
+  }
+
+  // ---- Placement scoring (shared by auto-detect and the manual overlay) ----
+  function scoreBox(box) {
+    var p = preset(), safe = safeSpec(p), target = p.targetBox;
+    var insideSafe = box.x >= safe.left - 0.5 && box.y >= safe.top - 0.5 &&
+                     box.x + box.w <= 100 - safe.right + 0.5 && box.y + box.h <= 100 - safe.bottom + 0.5;
+    var withinMaxW = target ?
+      Math.abs(box.w - target.w) <= 2.2 && Math.abs(box.h - target.h) <= 2.2 :
+      box.w <= p.cardMaxW + 1;
+    var centerY = box.y + box.h / 2;
+    var anchorRef = target ? (target.y + target.h / 2) : (p.anchorPct * 100);
+    var anchorOK = Math.abs(centerY - anchorRef) <= (target ? 2.5 : 9);
+    return { safe: insideSafe ? "pass" : "warn", maxw: withinMaxW ? "pass" : "warn", anchor: anchorOK ? "pass" : "warn" };
+  }
+
+  // WCAG relative-luminance contrast, so the "carries white text" row is a real
+  // deterministic ratio off the detected card color, not a guess.
+  function relLum(rgb) {
+    var a = [rgb[0], rgb[1], rgb[2]].map(function (v) {
+      v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  }
+  function contrastRatio(rgb1, rgb2) {
+    var l1 = relLum(rgb1), l2 = relLum(rgb2);
+    var hi = Math.max(l1, l2), lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+  function cardRgb(name) {
+    for (var i = 0; i < CARD_COLORS.length; i++) { if (CARD_COLORS[i].name === name) return CARD_COLORS[i].rgb; }
+    return [152, 0, 240];
+  }
+
+  // ---- Headline alignment (Tier 2, geometric, no OCR) ----
+  // The headline is white text on the colored card. We sample the card region,
+  // find the near-white glyph pixels row by row, and read the LEFT EDGE of the
+  // text: left-aligned copy starts every line at the same small margin (a tight,
+  // low-variance left edge), while centered copy starts each line at a different
+  // x (a loose, high-variance left edge). No character recognition needed.
+  function median(a) {
+    if (!a.length) { return 0; }
+    var s = a.slice().sort(function (x, y) { return x - y; });
+    var m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  function stddev(a) {
+    if (a.length < 2) { return 0; }
+    var mean = 0, i; for (i = 0; i < a.length; i++) { mean += a[i]; } mean /= a.length;
+    var v = 0; for (i = 0; i < a.length; i++) { var d = a[i] - mean; v += d * d; }
+    return Math.sqrt(v / a.length);
+  }
+  function analyzeAlignment(box) {
+    if (!previewImg.naturalWidth) { return "na"; }
+    var iw = previewImg.naturalWidth, ih = previewImg.naturalHeight;
+    var sx = box.x / 100 * iw, sy = box.y / 100 * ih, sw = box.w / 100 * iw, sh = box.h / 100 * ih;
+    if (sw < 8 || sh < 8) { return "na"; }
+    var CW = 300, CH = Math.max(1, Math.round(CW * sh / sw));
+    if (CH < 120) { CH = 120; CW = Math.max(60, Math.round(CH * sw / sh)); }   // floor vertical detail for short cards
+    var cv = document.createElement("canvas"); cv.width = CW; cv.height = CH;
+    var ctx = cv.getContext("2d", { willReadFrequently: true });
+    var data;
+    try { ctx.drawImage(previewImg, sx, sy, sw, sh, 0, 0, CW, CH); data = ctx.getImageData(0, 0, CW, CH).data; }
+    catch (e) { return "na"; }
+    // Per row: leftmost/rightmost near-white glyph pixel, and whether it is a text row.
+    var rows = [];
+    for (var y = 0; y < CH; y++) {
+      var lo = -1, hi = -1, cnt = 0;
+      for (var x = 0; x < CW; x++) {
+        var i = (y * CW + x) * 4;
+        if (data[i] > 175 && data[i + 1] > 175 && data[i + 2] > 175) { if (lo < 0) { lo = x; } hi = x; cnt++; }
+      }
+      rows.push({ lo: lo, hi: hi, text: cnt >= CW * 0.02 && cnt <= CW * 0.9 });
+    }
+    // Segment into text lines (consecutive text rows, tolerate a 1-row gap). Per
+    // line take the MIN left edge and MAX right edge, which is the true start and
+    // end of the line and is immune to the partial-row noise a per-row read has.
+    var lines = [], cur = null, gap = 0;
+    for (var r = 0; r < rows.length; r++) {
+      if (rows[r].text) { if (!cur) { cur = []; } cur.push(rows[r]); gap = 0; }
+      else if (cur) { gap++; if (gap > 1) { lines.push(cur); cur = null; } }
+    }
+    if (cur) { lines.push(cur); }
+    var lefts = [], rights = [];
+    lines.forEach(function (L) {
+      if (L.length < 4) { return; }                          // drop thin dividers / stray marks
+      var mlo = CW, mhi = 0;
+      L.forEach(function (row) { if (row.lo < mlo) { mlo = row.lo; } if (row.hi > mhi) { mhi = row.hi; } });
+      if (mhi - mlo < CW * 0.05) { return; }                 // drop tiny fragments
+      lefts.push(mlo); rights.push(mhi);
+    });
+    var wantsCenter = preset().textAlign === "center";
+    if (lefts.length === 1) {
+      // Single-line headline: cannot use line-to-line variance, so compare the
+      // left and right margins. Left-aligned copy starts at the padding and ends
+      // well short of the right edge; centered copy has near-equal margins.
+      var l = lefts[0] / CW, rr = (CW - 1 - rights[0]) / CW;
+      if (wantsCenter) {
+        if (Math.abs(l - rr) < 0.08 && l > 0.10) { return "pass"; }
+        if (l < 0.14 && rr - l > 0.10) { return "warn"; }
+      } else {
+        if (l < 0.14 && rr - l > 0.10) { return "pass"; }
+        if (Math.abs(l - rr) < 0.05 && l > 0.14) { return "warn"; }
+      }
+      if (rr < 0.06 && l - rr > 0.10) { return "warn"; }     // hugs the right edge
+      return "na";
+    }
+    if (lefts.length < 2) { return "na"; }                   // no measurable text
+    // Left vs centered cannot be told by variance alone (equal-width centered
+    // lines also line up), so weigh the margin VALUES: left-aligned copy sits at
+    // the small padding; centered copy sits far from the left with symmetric
+    // margins; right-aligned copy hugs the right.
+    var leftStd = stddev(lefts) / CW, rightStd = stddev(rights) / CW;
+    var medL = median(lefts) / CW, medR = (CW - 1 - median(rights)) / CW;
+    if (wantsCenter) {
+      if (medL > 0.13 && Math.abs(medL - medR) < 0.09) { return "pass"; }    // symmetric margins
+      if (leftStd < 0.04 && medL < 0.14) { return "warn"; }                  // tight left edge at the padding
+    } else if (leftStd < 0.04 && medL < 0.14) { return "pass"; }             // tight left edge at the padding
+    if (rightStd < 0.04 && medR < 0.14 && medL > 0.16) { return "warn"; }   // aligned to the right instead
+    if (medL > 0.13 && Math.abs(medL - medR) < 0.09) { return "warn"; }     // symmetric margins -> centered
+    if (leftStd >= 0.06) { return "warn"; }                                 // left edge wanders
+    return "na";                                                            // low confidence, do not guess
+  }
+
+  // Every placement row is set from one detected box, in one place.
+  function applyBoxScores(box) {
+    var s = scoreBox(box);
+    setCheck("found", "pass");
+    setCheck("safe", s.safe); setCheck("maxw", s.maxw); setCheck("anchor", s.anchor);
+    var cr = contrastRatio(cardRgb(box.color), [255, 255, 255]);
+    setCheck("contrast", cr >= 4.5 ? "pass" : (cr >= 3 ? "warn" : "fail"));
+  }
+  function clearBoxScores() {
+    setCheck("found", "warn");
+    state.alignResult = null;
+    ["safe", "maxw", "anchor", "contrast", "align"].forEach(function (id) { setCheck(id, "na"); });
+  }
+
+  // ---- Measure (draggable card box) assist ----
+  function evaluateMeasure() {
+    if (!ovVisible.drag) { return; }
+    var s = scoreBox(state.measure);
+    setCheck("safe", s.safe); setCheck("maxw", s.maxw); setCheck("anchor", s.anchor);
+  }
+
+  // ---- Card auto-detection (color-keyed bounding box) ----
+  // Cotality title/caption cards are one of two brand colors. Detect the card
+  // block by color, score its placement, and render a corrected version.
+  // The card is a solid, wide, horizontal block of one brand color. We match by
+  // color, but the box is defined by the SOLID CONTIGUOUS BAND of that color
+  // (high fill per row), which is what separates the real card from scattered
+  // pixels of the same tone (dark hair, shadows) that used to inflate the box.
+  var CARD_COLORS = [
+    { name: "violet", rgb: [152, 0, 240],
+      match: function (r, g, b) { var dr = r - 168, dg = g - 5, db = b - 251; return dr * dr + dg * dg + db * db <= 95 * 95; } },
+    { name: "dark", rgb: [28, 20, 10],
+      match: function (r, g, b) { return r < 74 && g < 70 && b < 66; } }   // any dark tone; the band+fill test rejects non-card darks
+  ];
+
+  function maxOf(a) { var m = 0; for (var i = 0; i < a.length; i++) if (a[i] > m) m = a[i]; return m; }
+  function pctl(arr, p) {
+    if (!arr.length) { return 0; }
+    var s = arr.slice().sort(function (a, b) { return a - b; });
+    return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
+  }
+
+  function detectCard() {
+    if (!state.imgLoaded || !previewImg.naturalWidth) { return null; }
+    var iw = previewImg.naturalWidth, ih = previewImg.naturalHeight;
+    var W = 320, H = Math.max(1, Math.round(W * ih / iw));
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    var ctx = cv.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(previewImg, 0, 0, W, H);
+    var data;
+    try { data = ctx.getImageData(0, 0, W, H).data; } catch (e) { return null; }
+    var best = null;
+    CARD_COLORS.forEach(function (cc) {
+      // Per row: leftmost/rightmost matching pixel and how many matched.
+      var firstM = new Int16Array(H), lastM = new Int16Array(H), cnt = new Int32Array(H);
+      for (var y = 0; y < H; y++) {
+        var f = -1, l = -1, c = 0;
+        for (var x = 0; x < W; x++) {
+          var i = (y * W + x) * 4;
+          if (!cc.match(data[i], data[i + 1], data[i + 2])) { continue; }
+          if (f < 0) { f = x; } l = x; c++;
+        }
+        firstM[y] = f; lastM[y] = l; cnt[y] = c;
+      }
+      var maxCnt = maxOf(cnt);
+      if (maxCnt < W * 0.22) { return; }                 // no row wide enough to be a card
+      var th = Math.max(maxCnt * 0.5, W * 0.16);
+      // A card row is a wide, SOLID horizontal span (fill ratio high), which a
+      // band of hair or a shadow edge is not.
+      function cardRow(y) {
+        if (cnt[y] < th || firstM[y] < 0) { return false; }
+        var span = lastM[y] - firstM[y] + 1;
+        return span > 0 && (cnt[y] / span) >= 0.5;
+      }
+      // Longest contiguous vertical band of card rows = the card block.
+      var s = -1, bS = -1, bE = -1, bLen = 0;
+      for (var yy = 0; yy <= H; yy++) {
+        if (yy < H && cardRow(yy)) { if (s < 0) { s = yy; } }
+        else if (s >= 0) { if (yy - s > bLen) { bLen = yy - s; bS = s; bE = yy - 1; } s = -1; }
+      }
+      if (bS < 0 || (bE - bS + 1) > H * 0.5) { return; }  // none, or too tall to be a card
+      var firsts = [], lasts = [];
+      for (var k = bS; k <= bE; k++) { if (firstM[k] >= 0) { firsts.push(firstM[k]); lasts.push(lastM[k]); } }
+      var x0 = pctl(firsts, 0.15), x1 = pctl(lasts, 0.85);
+      if (x1 - x0 < W * 0.12) { return; }                 // too narrow
+      var cand = { color: cc.name,
+        x: x0 / W * 100, y: bS / H * 100, w: (x1 - x0 + 1) / W * 100, h: (bE - bS + 1) / H * 100,
+        score: x1 - x0 };                                 // prefer the widest solid band (cards span the width)
+      if (!best || cand.score > best.score) { best = cand; }
+    });
+    return best;
+  }
+
+  function targetBox(box) {
+    var p = preset(), safe = safeSpec(p);
+    if (p.targetBox) { return targetSpec(p); }
+    var w = Math.min(box.w, p.cardMaxW);
+    var scale = w / box.w;
+    var h = box.h * scale;
+    var x = (100 - w) / 2;
+    var y = p.anchorPct * 100 - h / 2;
+    y = Math.max(safe.top, Math.min(y, 100 - safe.bottom - h));
+    x = Math.max(safe.left, Math.min(x, 100 - safe.right - w));
+    return { x: x, y: y, w: w, h: h };
+  }
+
+  function pct(n) { return Math.round(n) + "%"; }
+  function whatChanged(box, tgt) {
+    var p = preset(), out = [], safe = safeSpec(p);
+    if (p.rig) {
+      if (Math.abs(box.w - tgt.w) >= 2) { out.push("Set card width to the " + p.specSource + " width: " + pct(tgt.w) + "."); }
+      if (Math.abs(box.h - tgt.h) >= 2) { out.push("Set card height to the " + p.specSource + " height: " + pct(tgt.h) + "."); }
+    } else if (box.w > p.cardMaxW + 1) {
+      out.push("Reduced card width from " + pct(box.w) + " to " + pct(tgt.w) + " (max " + p.cardMaxW + "%).");
+    }
+    var dy = (tgt.y + tgt.h / 2) - (box.y + box.h / 2);
+    if (Math.abs(dy) >= 3) { out.push("Moved the card " + pct(Math.abs(dy)) + " " + (dy < 0 ? "up" : "down") + " to the " + p.anchor + "."); }
+    var dx = (tgt.x + tgt.w / 2) - (box.x + box.w / 2);
+    if (Math.abs(dx) >= 3) { out.push("Recentered the card horizontally (" + pct(Math.abs(dx)) + " " + (dx < 0 ? "left" : "right") + ")."); }
+    if (box.x < safe.left - 0.5 || box.y < safe.top - 0.5 || box.x + box.w > 100 - safe.right + 0.5 || box.y + box.h > 100 - safe.bottom + 0.5) {
+      out.push("Pulled the card inside the format safe zone.");
+    }
+    if (!out.length) { out.push("Placement already matches the system. No change needed."); }
+    return out;
+  }
+
+  // ---- Cotality card renderer (draws the card onto a clean plate) ----
+  function wrapLines(ctx, text, maxW) {
+    var words = String(text).split(" "), lines = [], cur = "";
+    for (var i = 0; i < words.length; i++) {
+      var t = cur ? cur + " " + words[i] : words[i];
+      if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = words[i]; }
+      else { cur = t; }
+    }
+    if (cur) { lines.push(cur); }
+    return lines;
+  }
+  function drawDotMark(ctx, cx, cy, r) {
+    ctx.save(); ctx.fillStyle = "rgba(255,255,255,0.92)";
+    for (var a = -55; a <= 205; a += 26) {
+      var rad = a * Math.PI / 180;
+      ctx.beginPath(); ctx.arc(cx + Math.cos(rad) * r, cy + Math.sin(rad) * r, Math.max(1, r * 0.13), 0, 2 * Math.PI); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawCotalityCard(ctx, boxPct, headline, CW, CH) {
+    var p = preset();
+    var x = boxPct.x / 100 * CW, y = boxPct.y / 100 * CH, w = boxPct.w / 100 * CW, h = boxPct.h / 100 * CH;
+    var sx = p.rig ? (CW / p.rig.frameW) : (w / 100);
+    var sy = p.rig ? (CH / p.rig.frameH) : (h / 100);
+    var ch = p.rig ? (p.rig.chamfer * sy) : (Math.min(w, h) * 0.22);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h - ch);
+    ctx.lineTo(x + w - ch, y + h); ctx.lineTo(x, y + h); ctx.closePath();
+    ctx.fillStyle = "#a805fb"; ctx.fill();
+    // Bible mark: a horizontal divider line across the card, with a small solid
+    // flag at the left. Main preview stays proportional to the AE rig.
+    var mpad = p.rig ? (p.rig.pad * sx) : (w * 0.06);
+    var liney = y + (p.rig ? (p.rig.pad * sy) : (h * 0.14));
+    var lineTh = p.rig ? (p.rig.divider * sy) : Math.max(2, Math.round(h * 0.028));
+    var lineDrawY = Math.round(liney);
+    var lineDrawX = Math.round(x + mpad);
+    var lineDrawW = Math.max(1, Math.round(w - mpad * 2));
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(lineDrawX, lineDrawY, lineDrawW, lineTh);       // horizontal divider
+    var fh = p.rig ? (p.rig.bracketArm * sy) : (h * 0.16);
+    var fw = p.rig ? (p.rig.bracketArm * sx) : (Math.min(w, h) * 0.14);
+    ctx.beginPath();                                            // left flag (solid)
+    ctx.moveTo(lineDrawX, lineDrawY);
+    ctx.lineTo(lineDrawX + fw, lineDrawY);
+    ctx.lineTo(lineDrawX, lineDrawY + fh);
+    ctx.closePath(); ctx.fill();
+    // headline, white, wrapped to fit the preset alignment
+    var pad = mpad, maxW = p.rig ? (w - pad * 2) : (w - pad * 2 - ch * 0.4);
+    var fontPx = p.rig ? Math.max(9, Math.round(p.rig.fontSize * sy)) : Math.max(9, Math.round(h * 0.19));
+    ctx.fillStyle = "#ffffff"; ctx.textBaseline = "top";
+    ctx.textAlign = p.textAlign === "center" ? "center" : "left";
+    var setFont = function () { ctx.font = "700 " + fontPx + "px 'TWK Everett', Arial, sans-serif"; };
+    setFont();
+    var lines = wrapLines(ctx, headline, maxW);
+    var gap = p.rig ? (p.rig.textGap * sy) : (h * 0.10);
+    var maxH = p.rig ? (h - pad * 2 - fh - gap) : (h - h * 0.34);
+    while (lines.length * fontPx * 1.16 > maxH && fontPx > 8) { fontPx -= 1; setFont(); lines = wrapLines(ctx, headline, maxW); }
+    var ty = p.rig ? (liney + fh + gap) : (y + h * 0.30);
+    var tx = p.textAlign === "center" ? (x + w / 2) : (x + pad);
+    for (var j = 0; j < lines.length; j++) { ctx.fillText(lines[j], tx, ty); ty += fontPx * 1.16; }
+    // Brand mark is intentionally omitted: the Bible marks it optional (the surface
+    // is already Cotality) and its placement varies, so we do not bake it into every card.
+    ctx.restore();
+  }
+
+  function paintPlate(canvasId, stageId, cardBox, headline, drawSafe) {
+    var p = preset();
+    var underlay = state.currentPlate || state.underlays[state.presetKey];
+    if (!underlay) { return false; }
+    var cv = $(canvasId);
+    $(stageId).style.aspectRatio = p.w + " / " + p.h;
+    var CW = 380, CH = Math.round(CW * p.h / p.w);
+    cv.width = CW; cv.height = CH;
+    var ctx = cv.getContext("2d");
+    ctx.drawImage(underlay, 0, 0, CW, CH);
+    drawCotalityCard(ctx, cardBox, headline, CW, CH);
+    return true;
+  }
+
+  function setCorrectedSafeOverlay(show) {
+    if (!correctedSafeOverlay) { return; }
+    if (!show) {
+      correctedSafeOverlay.hidden = true;
+      return;
+    }
+    var safe = safeSpec(preset());
+    correctedSafeOverlay.style.left = safe.left + "%";
+    correctedSafeOverlay.style.top = safe.top + "%";
+    correctedSafeOverlay.style.right = safe.right + "%";
+    correctedSafeOverlay.style.bottom = safe.bottom + "%";
+    correctedSafeOverlay.style.width = "auto";
+    correctedSafeOverlay.style.height = "auto";
+    correctedSafeOverlay.hidden = false;
+  }
+
+  // Render the clean corrected plate (card moved to spec) beside the uploaded
+  // frame, driven by the real detection on the source.
+  function renderCorrected(box) {
+    var headline = state.headline || "Your headline sits here";
+    var tgt = targetBox(box);
+    var okA = paintPlate("corrected-canvas", "stage-corrected", tgt, headline, true);
+    setCorrectedSafeOverlay(okA);
+    $("corrected-col").hidden = !okA;
+    var list = $("changed-list"); list.innerHTML = "";
+    whatChanged(box, tgt).forEach(function (t) { var li = document.createElement("li"); li.textContent = t; list.appendChild(li); });
+    $("changed-panel").hidden = !okA;
+    return okA;
+  }
+
+  // ---- Panel selection: which placement the checklist reflects ----
+  // Two states only: "source" (the frame as uploaded) and "corrected" (card at
+  // spec). Selecting the corrected panel re-scores against the target box, so
+  // the checklist goes all-pass and proves the fix clears every check.
+  function showViewSelectors(show) {
+    var switcher = document.querySelector(".view-switch");
+    if (switcher) { switcher.hidden = !show; }
+    document.querySelectorAll(".view-select").forEach(function (b) {
+      b.hidden = !show;
+      b.disabled = !show;
+    });
+    document.querySelectorAll(".view-switch button").forEach(function (b) {
+      b.disabled = !show;
+    });
+    var wrap = document.querySelector(".stage-wrap");
+    if (wrap) { wrap.classList.toggle("selectable", !!show); }   // enables the image-tile click affordance
+  }
+  function clearView() {
+    state.view = "source";
+    document.querySelectorAll(".stage-col[data-view]").forEach(function (f) { f.classList.remove("selected"); });
+    showViewSelectors(false);
+  }
+  function setView(view) {
+    if (!state.detected) { return; }
+    cancelReveal();               // a view toggle settles the checklist immediately
+    state.view = view;
+    document.querySelectorAll(".stage-col[data-view]").forEach(function (f) {
+      var on = f.getAttribute("data-view") === view;
+      f.classList.toggle("selected", on);
+      var btn = f.querySelector(".view-select");
+      if (btn) { btn.setAttribute("aria-pressed", on ? "true" : "false"); }
+    });
+    document.querySelectorAll(".view-switch button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-view") === view ? "true" : "false");
+    });
+    var box = view === "corrected" ? targetBox(state.detected) : state.detected;
+    applyBoxScores(box);
+    // Corrected is redrawn to spec; the source
+    // alignment is whatever the headline geometry measured.
+    setCheck("align", view === "corrected" ? "pass" : (state.alignResult || "na"));
+    var status = $("detect-status");
+    if (view === "corrected") {
+      status.textContent = "Showing the corrected placement. Every placement check passes.";
+    } else {
+      var s = scoreBox(state.detected);
+      var pass = s.safe === "pass" && s.maxw === "pass" && s.anchor === "pass";
+      status.textContent = "Showing the frame as uploaded. " +
+        (pass ? "It matches the placement system." : "Select Corrected to spec to see the fix.");
+    }
+  }
+
+  function runDetection() {
+    if (!state.imgLoaded) { return; }
+    var box = detectCard();
+    var status = $("detect-status");
+    var det = $("ov-detected");
+    if (!box) {
+      state.detected = null;
+      det.hidden = true;
+      $("corrected-col").hidden = true;
+      $("changed-panel").hidden = true;
+      setCorrectedSafeOverlay(false);
+      clearView();
+      clearBoxScores();
+      status.textContent = "No card detected by color. Use the measurement overlay to place it manually.";
+      return;
+    }
+    state.detected = box;
+    det.style.left = box.x + "%"; det.style.top = box.y + "%";
+    det.style.width = box.w + "%"; det.style.height = box.h + "%";
+    det.hidden = false;
+    state.alignResult = analyzeAlignment(box);
+    renderCorrected(box);
+    showViewSelectors(true);
+    setView("source");   // review the frame as uploaded on load, and highlight it
+    playReveal();        // reveal the checklist row by row, like it is inspecting the frame
+  }
+
+  // ---- Upload handling ----
+  var VALID_TYPES = ["image/png", "image/jpeg", "image/webp"];
+  var MAX_BYTES = 15 * 1024 * 1024;
+
+  function handleFile(file) {
+    if (!file) { return; }
+    if (VALID_TYPES.indexOf(file.type) === -1) {
+      showUploadMessage("That file type is not supported. Use PNG, JPG, or WEBP.", true);
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      showUploadMessage("That file is over 15 MB. Use a smaller export.", true);
+      return;
+    }
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      state.natW = img.naturalWidth; state.natH = img.naturalHeight;
+      state.imgLoaded = true; state.fileName = file.name;
+      state.headline = "";                 // unknown text on a real upload (Tier 2 OCR fills this)
+      state.currentPlate = null;           // before/after use the format-default avatar plate
+      clearSampleSelection();              // an uploaded frame is not one of the samples
+      document.body.classList.add("loaded");
+      filenameEl.textContent = file.name;
+      $("upload-hint").textContent = "Loaded " + img.naturalWidth + " by " + img.naturalHeight + " pixels.";
+      setCheck("loaded", "pass");
+      suggestPreset();
+      showOverlaysForLoadedState();
+      previewImg.onload = function () { runDetection(); };   // detect after the preview decodes
+      previewImg.alt = "Uploaded frame: " + file.name;
+      previewImg.hidden = false;
+      stageEmpty.style.display = "none";
+      previewImg.src = url;
+    };
+    img.onerror = function () { showUploadMessage("That image could not be read. Try another file.", true); };
+    img.src = url;
+  }
+
+  function showUploadMessage(msg, isError) {
+    $("upload-hint").textContent = msg;
+    filenameEl.textContent = isError ? "No file loaded." : filenameEl.textContent;
+  }
+
+  function showOverlaysForLoadedState() {
+    ["safe", "center", "base", "card", "mark"].forEach(function (k) {
+      OVS[k].hidden = !ovVisible[k];
+    });
+  }
+
+  // Suggest the closest preset by aspect ratio.
+  function suggestPreset() {
+    if (!state.imgLoaded) { return; }
+    var r = state.natW / state.natH;
+    var best = null, bestDiff = Infinity;
+    PRESET_ORDER.forEach(function (key) {
+      var p = PRESETS[key];
+      var diff = Math.abs((p.w / p.h) - r);
+      if (diff < bestDiff) { bestDiff = diff; best = key; }
+    });
+    if (best && best !== state.presetKey) {
+      state.presetKey = best;
+      applyPresetToStage();
+    }
+    setFormatReadout();
+    setCheck("format", "pass");
+    checkRatio();
+  }
+
+  // Compare image ratio to the selected preset within tolerance.
+  function checkRatio() {
+    if (!state.imgLoaded) { return; }
+    var p = preset();
+    var target = p.w / p.h;
+    var actual = state.natW / state.natH;
+    var tol = 0.03 * target;
+    var match = Math.abs(actual - target) <= tol;
+    state.ratioMatch = match;
+    setCheck("ratio", match ? "pass" : "warn");
+    if (match) {
+      warnChip.classList.remove("show");
+      warnText.textContent = "";
+    } else {
+      var closest = closestPresetName(actual);
+      warnText.textContent = "This image does not match the selected format. Closest match: " + closest + ".";
+      warnChip.classList.add("show");
+    }
+  }
+
+  function closestPresetName(r) {
+    var best = null, bestDiff = Infinity;
+    PRESET_ORDER.forEach(function (key) {
+      var p = PRESETS[key];
+      var diff = Math.abs((p.w / p.h) - r);
+      if (diff < bestDiff) { bestDiff = diff; best = key; }
+    });
+    return PRESETS[best].name;
+  }
+
+  // ---- Summary ----
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function timestamp() {
+    var d = new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) +
+      " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+
+  function buildSummaryText() {
+    var lines = [];
+    lines.push("Cotality Placement QA");
+    lines.push("Format: " + preset().name);
+    lines.push("File: " + (state.fileName || "none loaded"));
+    lines.push("Reviewed: " + timestamp());
+    lines.push("");
+
+    var groups = { fail: [], warn: [], pass: [], na: [] };
+    CHECKS.forEach(function (c) {
+      var s = state.checks[c.id];
+      if (groups[s]) { groups[s].push(c.label + (c.pending ? " (" + c.pending + ")" : "")); }
+    });
+    var titles = { fail: "Fail:", warn: "Warn:", pass: "Pass:", na: "Not auto-checked:" };
+    ["fail", "warn", "pass", "na"].forEach(function (k) {
+      if (groups[k].length) {
+        lines.push(titles[k]);
+        groups[k].forEach(function (l) { lines.push("- " + l); });
+        lines.push("");
+      }
+    });
+
+    var note = noteEl.value.trim();
+    if (note) {
+      lines.push("Reviewer note:");
+      lines.push(note);
+      lines.push("");
+    }
+    // trim trailing blank lines
+    while (lines.length && lines[lines.length - 1] === "") { lines.pop(); }
+    return lines.join("\n");
+  }
+
+  function renderSummary() {
+    summaryEl.textContent = buildSummaryText();
+    updateStatusSummary();
+  }
+
+  // Compact at-a-glance tally above the checklist rows.
+  function updateStatusSummary() {
+    var el = $("check-summary");
+    if (!el) { return; }
+    if (!state.imgLoaded) { el.hidden = true; return; }
+    el.hidden = false;
+    if (revealActive) {
+      el.className = "check-summary analyzing";
+      el.textContent = "Analyzing frame...";
+      return;
+    }
+    el.className = "check-summary";
+    var n = { pass: 0, warn: 0, fail: 0, na: 0 };
+    CHECKS.forEach(function (c) { var s = state.checks[c.id]; if (n[s] !== undefined) { n[s]++; } });
+    var parts = ['<span class="cs-seg cs-pass">' + n.pass + ' Pass</span>'];
+    if (n.warn) { parts.push('<span class="cs-seg cs-warn">' + n.warn + ' Warn</span>'); }
+    if (n.fail) { parts.push('<span class="cs-seg cs-fail">' + n.fail + ' Fail</span>'); }
+    if (n.na) { parts.push('<span class="cs-seg cs-na">' + n.na + ' N/A</span>'); }
+    el.innerHTML = parts.join("");
+  }
+
+  // ---- Copy ----
+  function copySummary() {
+    var text = buildSummaryText();
+    copyStatus.classList.remove("fail");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        copyStatus.textContent = "Summary copied.";
+        fallbackEl.classList.remove("show");
+      }).catch(function () { copyFallback(text); });
+    } else {
+      copyFallback(text);
+    }
+  }
+  function copyFallback(text) {
+    copyStatus.textContent = "Copy failed. Select the text below and copy manually.";
+    copyStatus.classList.add("fail");
+    fallbackEl.value = text;
+    fallbackEl.classList.add("show");
+    fallbackEl.focus();
+    fallbackEl.select();
+  }
+
+  // ---- Reset ----
+  function resetAll() {
+    CHECKS.forEach(function (c) { state.checks[c.id] = c.pending ? "na" : "idle"; });
+    buildChecklist();
+    // re-derive every row from the current image
+    if (state.imgLoaded) { setCheck("loaded", "pass"); setCheck("format", "pass"); checkRatio(); runDetection(); }
+    noteEl.value = "";
+    copyStatus.textContent = "";
+    copyStatus.classList.remove("fail");
+    fallbackEl.classList.remove("show");
+    renderSummary();
+  }
+
+  // ---- Drag + resize the measure box (pointer + keyboard) ----
+  var dragMode = null, startX = 0, startY = 0, startBox = null;
+  function stagePct(clientX, clientY) {
+    var r = stage.getBoundingClientRect();
+    return { x: ((clientX - r.left) / r.width) * 100, y: ((clientY - r.top) / r.height) * 100, r: r };
+  }
+  ovDrag.addEventListener("pointerdown", function (e) {
+    if (!ovVisible.drag) { return; }
+    startBox = { x: state.measure.x, y: state.measure.y, w: state.measure.w, h: state.measure.h };
+    startX = e.clientX; startY = e.clientY;
+    dragMode = (e.target && e.target.id === "drag-handle") ? "resize" : "move";
+    ovDrag.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  ovDrag.addEventListener("pointermove", function (e) {
+    if (!dragMode) { return; }
+    var r = stage.getBoundingClientRect();
+    var dx = ((e.clientX - startX) / r.width) * 100;
+    var dy = ((e.clientY - startY) / r.height) * 100;
+    var d = state.measure;
+    if (dragMode === "move") {
+      d.x = clamp(startBox.x + dx, 0, 100 - d.w);
+      d.y = clamp(startBox.y + dy, 0, 100 - d.h);
+    } else {
+      d.w = clamp(startBox.w + dx, 8, 100 - d.x);
+      d.h = clamp(startBox.h + dy, 6, 100 - d.y);
+    }
+    layoutDrag();
+    evaluateMeasure();
+  });
+  ovDrag.addEventListener("pointerup", function (e) {
+    dragMode = null;
+    try { ovDrag.releasePointerCapture(e.pointerId); } catch (err) {}
+  });
+  ovDrag.addEventListener("keydown", function (e) {
+    if (!ovVisible.drag) { return; }
+    var step = e.shiftKey ? 0 : 2;
+    var d = state.measure;
+    var handled = true;
+    if (e.key === "ArrowLeft")  { if (e.shiftKey) { d.w = clamp(d.w - 2, 8, 100 - d.x); } else { d.x = clamp(d.x - 2, 0, 100 - d.w); } }
+    else if (e.key === "ArrowRight") { if (e.shiftKey) { d.w = clamp(d.w + 2, 8, 100 - d.x); } else { d.x = clamp(d.x + 2, 0, 100 - d.w); } }
+    else if (e.key === "ArrowUp")    { if (e.shiftKey) { d.h = clamp(d.h - 2, 6, 100 - d.y); } else { d.y = clamp(d.y - 2, 0, 100 - d.h); } }
+    else if (e.key === "ArrowDown")  { if (e.shiftKey) { d.h = clamp(d.h + 2, 6, 100 - d.y); } else { d.y = clamp(d.y + 2, 0, 100 - d.h); } }
+    else { handled = false; }
+    if (handled) { e.preventDefault(); layoutDrag(); evaluateMeasure(); }
+  });
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  // ---- Wire events ----
+  fileInput.addEventListener("change", function () {
+    if (fileInput.files && fileInput.files[0]) { handleFile(fileInput.files[0]); }
+  });
+
+  ["dragenter", "dragover"].forEach(function (ev) {
+    dropzone.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); dropzone.classList.add("dragover"); });
+  });
+  ["dragleave", "dragend"].forEach(function (ev) {
+    dropzone.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); dropzone.classList.remove("dragover"); });
+  });
+  dropzone.addEventListener("drop", function (e) {
+    e.preventDefault(); e.stopPropagation(); dropzone.classList.remove("dragover");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) { handleFile(e.dataTransfer.files[0]); }
+  });
+  // stop the whole page from navigating on a missed drop
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { e.preventDefault(); });
+
+  function toggleOverlayKey(key, on, opts) {
+    var btn = document.querySelector('.toggle[data-ov="' + key + '"]');
+    if (btn) { btn.setAttribute("aria-pressed", on ? "true" : "false"); }
+    setOverlayVisible(key, on, opts);
+  }
+
+  var overlaySummary = overlayDisclosure ? overlayDisclosure.querySelector("summary") : null;
+  if (overlaySummary) {
+    ["click", "pointerdown", "keydown"].forEach(function (type) {
+      overlaySummary.addEventListener(type, function (e) {
+        if (e.target && e.target.closest("[data-ov-dot]")) { e.preventDefault(); }
+      }, true);
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll(".toggle"), function (btn) {
+    btn.addEventListener("click", function () {
+      var key = btn.getAttribute("data-ov");
+      var on = btn.getAttribute("aria-pressed") !== "true";
+      toggleOverlayKey(key, on);
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ov-dot]"), function (dot) {
+    function toggleFromDot(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var key = dot.getAttribute("data-ov-dot");
+      var wasOpen = overlayDisclosure ? overlayDisclosure.open : false;
+      toggleOverlayKey(key, !ovVisible[key], { openOnDrag: false });
+      if (overlayDisclosure) { overlayDisclosure.open = wasOpen; }
+    }
+    dot.addEventListener("click", toggleFromDot);
+    dot.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { toggleFromDot(e); }
+    });
+  });
+
+  copyBtn.addEventListener("click", copySummary);
+  resetBtn.addEventListener("click", resetAll);
+  noteEl.addEventListener("input", renderSummary);
+
+  // ---- Fixtures (sample frames) ----
+  var plateCache = {};
+  function loadPlate(src, cb) {
+    if (plateCache[src]) { cb(plateCache[src]); return; }
+    var im = new Image();
+    im.onload = function () { plateCache[src] = im; cb(im); };
+    im.onerror = function () { cb(null); };
+    im.src = src;
+  }
+  function ensureUnderlay(key, cb) {
+    loadPlate("underlays/" + key + ".png", function (im) { if (im) { state.underlays[key] = im; } cb(im); });
+  }
+  function initFixtures() {
+    if (!FIXTURES.length) { return; }             // control stays hidden
+    var host = $("sample-groups");
+    // One button per format. The frame loads at a drift so "As uploaded" shows
+    // the problem and "Corrected to spec" shows the fix; the drift-vs-compliant
+    // story now lives in those two tiles, not in separate sample buttons.
+    PRESET_ORDER.forEach(function (key) {
+      var pool = FIXTURES.filter(function (f) { return f.key === key; });
+      if (!pool.length) { return; }
+      var fx = pool.filter(function (f) { return /drift/i.test(f.label); })[0] || pool[0];
+      var b = document.createElement("button");
+      b.className = "btn btn-sample sample-format"; b.type = "button";
+      var lbl = document.createElement("span");
+      lbl.textContent = PRESETS[key].name.split(",")[0];              // Reel / Square post / ...
+      b.appendChild(lbl);
+      var rat = document.createElement("span");
+      rat.className = "sample-group-ratio";
+      rat.textContent = PRESETS[key].w + ":" + PRESETS[key].h;        // 9:16 / 3:4 / 1:1
+      b.appendChild(rat);
+      b.setAttribute("aria-label", "Load a " + PRESETS[key].name + " sample frame");
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", function () {
+        loadFixture(fx);
+        markSampleSelected(b);
+      });
+      host.appendChild(b);
+    });
+    $("sample-row").hidden = false;
+  }
+  function loadFixture(fx) {
+    var plateSrc = "underlays/" + (fx.underlay || (fx.key + ".png"));
+    loadPlate(plateSrc, function (underlay) {
+      if (!underlay) { showUploadMessage("Sample plate could not be loaded.", true); return; }
+      state.currentPlate = underlay;       // this sample's wardrobe plate drives before/after
+      state.presetKey = fx.key; applyPresetToStage();
+      state.headline = fx.headline;
+      state.natW = underlay.naturalWidth; state.natH = underlay.naturalHeight;
+      state.imgLoaded = true; state.fileName = fx.file;
+      document.body.classList.add("loaded");
+      setFormatReadout();                  // after imgLoaded so it shows the format, not "Not detected"
+      // synthetic "source": the clean plate with the card drawn at the drift
+      var bcv = document.createElement("canvas");
+      bcv.width = underlay.naturalWidth; bcv.height = underlay.naturalHeight;
+      var bctx = bcv.getContext("2d");
+      bctx.drawImage(underlay, 0, 0);
+      drawCotalityCard(bctx, fx.drift, fx.headline, bcv.width, bcv.height);
+      filenameEl.textContent = fx.file;
+      setCheck("loaded", "pass"); setCheck("format", "pass");
+      checkRatio();
+      showOverlaysForLoadedState();
+      previewImg.onload = function () {
+        var box = { x: fx.drift.x, y: fx.drift.y, w: fx.drift.w, h: fx.drift.h, color: "violet" };
+        state.detected = box;
+        var det = $("ov-detected");
+        det.style.left = box.x + "%"; det.style.top = box.y + "%";
+        det.style.width = box.w + "%"; det.style.height = box.h + "%"; det.hidden = false;
+        state.alignResult = analyzeAlignment(box);
+        renderCorrected(box);
+        showViewSelectors(true);
+        setView("source");
+        $("detect-status").textContent = "Sample loaded (" + preset().name + "). Scored the card as uploaded; select Corrected to spec to see the fix.";
+        playReveal();     // reveal the checklist row by row, like it is inspecting the frame
+      };
+      previewImg.alt = "Sample frame: " + fx.file; previewImg.hidden = false;
+      stageEmpty.style.display = "none";
+      previewImg.src = bcv.toDataURL("image/png");
+    });
+  }
+
+  // ---- Init ----
+  buildChecklist();
+  document.querySelectorAll(".view-select, .view-switch button").forEach(function (b) {
+    b.addEventListener("click", function () { setView(b.getAttribute("data-view")); });
+  });
+  // The image tiles themselves are also selectors (mouse affordance; the labeled
+  // buttons remain the keyboard-accessible control). Ignore clicks on the
+  // measurement overlay so a drag does not double as a select.
+  document.querySelectorAll(".stage-col[data-view]").forEach(function (f) {
+    var s = f.querySelector(".stage");
+    if (!s) { return; }
+    s.addEventListener("click", function (e) {
+      if (e.target && e.target.closest(".ov-drag")) { return; }
+      setView(f.getAttribute("data-view"));
+    });
+  });
+  applyPresetToStage();
+  // set initial overlay hidden state to match toggles
+  Object.keys(OVS).forEach(function (k) { OVS[k].hidden = !ovVisible[k]; });
+  $("measure-hint").style.display = "none";
+  updateOverlayCount();
+  PRESET_ORDER.forEach(function (k) { ensureUnderlay(k, function () {}); });   // preload clean plates
+  initFixtures();
+  renderSummary();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+{
+  "runId": "cotality-placement-qa-v1",
+  "fileKey": "dQk9dpA8rZQTAGjnTUZceQ",
+  "fileUrl": "https://www.figma.com/design/dQk9dpA8rZQTAGjnTUZceQ/Cotality-Codex?t=O1tbvNxkhHJ64HCi-0",
+  "phase": "phase4",
+  "completedSteps": [
+    "phase0",
+    "phase1",
+    "phase2",
+    "phase3-guide-label",
+    "phase3-format-frame",
+    "phase3-qa-status-chip",
+    "phase3-guide-overlay",
+    "phase3-placement-examples",
+    "phase3-bind-guide-labels-to-examples",
+    "phase4-qa-mapping",
+    "phase4-production-token-sync",
+    "phase4-accessibility-notes",
+    "phase4-overlay-disclosure-sync",
+    "phase4-ae-rig-social-scope-sync"
+  ],
+  "entities": {
+    "collections": {
+      "foundations": "VariableCollectionId:3:2"
+    },
+    "pages": {
+      "Cover": "0:1",
+      "Foundations": "4:2",
+      "Social Formats": "4:3",
+      "Guide Overlays": "4:4",
+      "Placement Examples": "4:5",
+      "QA Tool Mapping": "4:6"
+    },
+    "frames": {
+      "cover": "4:7",
+      "foundations": "5:2",
+      "placementExamples": "8:2",
+      "qaToolMapping": "9:2",
+      "liveHtmlRefinement": "21:2",
+      "aeRigScopeSync": "24:2"
+    },
+    "components": {
+      "Guide Label": "6:17",
+      "Format Frame": "7:49",
+      "QA Status Chip": "11:13",
+      "Guide Overlay": "12:97"
+    },
+    "variables": {
+      "qa/ui/header-bg": "VariableID:17:2",
+      "qa/ui/panel-2": "VariableID:17:3",
+      "qa/ui/line": "VariableID:17:4",
+      "qa/ui/line-soft": "VariableID:17:5",
+      "qa/ui/dim": "VariableID:17:6",
+      "qa/brand/violet": "VariableID:17:7",
+      "qa/brand/violet-soft": "VariableID:17:8",
+      "qa/ui/focus": "VariableID:17:9"
+    }
+  },
+  "validation": {
+    "variableCount": 31,
+    "textStyleCount": 5,
+    "effectStyleCount": 1,
+    "componentSetCount": 4,
+    "missingScopes": [],
+    "missingWebSyntax": []
+  },
+  "localReview": {
+    "url": "http://127.0.0.1:8123/cotality-placement-qa/?nocache=9",
+    "processId": 60108
+  },
+  "nextSteps": [
+    "Manually test a real frame upload from Z:/Job_Applications/_frames through Choose image.",
+    "Mirror the exact three AE master formats into the Social Formats and Placement Examples pages.",
+    "Run final visual polish pass across every page.",
+    "Compare future HTML changes against Figma tokens and components before publishing."
+  ]
+}
